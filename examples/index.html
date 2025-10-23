@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Cesium OSM PBF Canvas 渲染示例</title>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+  <style>
+    html,
+    body,
+    #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    /* 图层控制面板 */
+    .layerConrtol {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: linear-gradient(135deg, rgba(30, 30, 46, 0.95) 0%, rgba(24, 24, 37, 0.95) 100%);
+      backdrop-filter: blur(10px);
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      z-index: 1000;
+      min-width: 200px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .layerConrtol-title {
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 15px 0;
+      padding-bottom: 10px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .layerConrtol-title::before {
+      content: '🗺️';
+      font-size: 18px;
+    }
+
+    .layer-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .layerConrtol button {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e0e0e0;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 12px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .layerConrtol button::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      background: transparent;
+      transition: all 0.3s;
+    }
+
+    .layerConrtol button:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.3);
+      transform: translateX(3px);
+      color: #ffffff;
+    }
+
+    /* 激活状态 */
+    .layerConrtol button.active {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.3) 0%, rgba(139, 92, 246, 0.3) 100%);
+      border-color: rgba(139, 92, 246, 0.5);
+      color: #ffffff;
+      box-shadow: 0 0 20px rgba(139, 92, 246, 0.3);
+    }
+
+    .layerConrtol button.active::before {
+      background: linear-gradient(180deg, #6366f1 0%, #8b5cf6 100%);
+    }
+
+    .layerConrtol button.active:hover {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.4) 0%, rgba(139, 92, 246, 0.4) 100%);
+      transform: translateX(0);
+    }
+
+    /* 状态指示器 */
+    .layerConrtol button .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      transition: all 0.3s;
+    }
+
+    .layerConrtol button.active .status-indicator {
+      background: #10b981;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+    }
+
+    /* 图层名称样式 */
+    .layerConrtol button .layer-name {
+      flex: 1;
+    }
+
+    /* 添加emoji图标 */
+    .layerConrtol button[data-layer="all"]::after {
+      content: '🎯';
+      margin-left: 8px;
+    }
+
+    .layerConrtol button[data-layer="power_line"]::after {
+      content: '⚡';
+      margin-left: 8px;
+    }
+
+    .layerConrtol button[data-layer="oil_gas"]::after {
+      content: '🛢️';
+      margin-left: 8px;
+    }
+
+    .layerConrtol button[data-layer="solar_heatmap"]::after {
+      content: '☀️';
+      margin-left: 8px;
+    }
+
+    .layerConrtol button[data-layer="telecom"]::after {
+      content: '📡';
+      margin-left: 8px;
+    }
+
+    .layerConrtol button[data-layer="water"]::after {
+      content: '💧';
+      margin-left: 8px;
+    }
+
+    /* 全选按钮特殊样式 */
+    .layerConrtol button[data-layer="all"] {
+      background: rgba(255, 255, 255, 0.12);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .layerConrtol button[data-layer="all"]:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .layerConrtol button[data-layer="all"].active {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.3) 0%, rgba(5, 150, 105, 0.3) 100%);
+      border-color: rgba(16, 185, 129, 0.5);
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+    }
+
+    .layerConrtol button[data-layer="all"].active::before {
+      background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+    }
+
+    /* 滚动条样式 */
+    .layer-buttons::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .layer-buttons::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 3px;
+    }
+
+    .layer-buttons::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 3px;
+    }
+
+    .layer-buttons::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    /* 响应式 */
+    @media (max-width: 768px) {
+      .layerConrtol {
+        top: 10px;
+        right: 10px;
+        min-width: 160px;
+      }
+    }
+  </style>
+</head>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
+
+<body>
+  <div id="cesiumContainer"></div>
+
+  <div class="layerConrtol">
+    <h3 class="layerConrtol-title">图层控制</h3>
+    <div class="layer-buttons">
+      <button data-layer="all">
+        <span class="layer-name">全选</span>
+        <span class="status-indicator"></span>
+      </button>
+      <button data-layer="power_line">
+        <span class="layer-name">电力线</span>
+        <span class="status-indicator"></span>
+      </button>
+      <button data-layer="oil_gas">
+        <span class="layer-name">油气管道</span>
+        <span class="status-indicator"></span>
+      </button>
+      <button data-layer="solar_heatmap">
+        <span class="layer-name">光伏热力</span>
+        <span class="status-indicator"></span>
+      </button>
+      <button data-layer="telecom">
+        <span class="layer-name">通信设施</span>
+        <span class="status-indicator"></span>
+      </button>
+      <button data-layer="water">
+        <span class="layer-name">水利设施</span>
+        <span class="status-indicator"></span>
+      </button>
+    </div>
+  </div>
+  <script type="module" src="./main.js"></script>
+
+</body>
+
+</html>

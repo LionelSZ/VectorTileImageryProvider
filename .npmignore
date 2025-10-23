@@ -1,0 +1,6 @@
+examples/
+test/
+vite.config.ts
+tsconfig.json
+*.log
+node_modules/
